@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ITStory — 團隊技術大紀元（Sticky 留言板 + 中英雙語預覽）</title>
+  <style>
+    :root {
+      --canvas: #f5f5f7;
+      --surface: #ffffff;
+      --surface-secondary: #f9f9fb;
+      --ink: #1d1d1f;
+      --ink-secondary: #6e6e73;
+      --border: rgba(0, 0, 0, 0.08);
+      --spine-track: rgba(0, 0, 0, 0.1);
+      --glass: rgba(251, 251, 253, 0.84);
+      --blue: #0071e3;
+      --blue-bg: rgba(0, 113, 227, 0.1);
+      --blue-glow: rgba(0, 113, 227, 0.28);
+      --indigo: #5856d6;
+      --indigo-bg: rgba(88, 86, 214, 0.1);
+      --indigo-glow: rgba(88, 86, 214, 0.28);
+      --amber: #c96a00;
+      --amber-line: #ff9500;
+      --amber-bg: rgba(255, 149, 0, 0.14);
+      --sticky-surface: #fffbeb;
+      --sticky-border: rgba(245, 158, 11, 0.28);
+      --sticky-blue-bg: #eff6ff;
+      --sticky-green-bg: #ecfdf5;
+      --sticky-rose-bg: #fff1f2;
+      --green: #248a3d;
+      --green-dot: #34c759;
+      --green-bg: rgba(52, 199, 89, 0.09);
+      --green-border: rgba(52, 199, 89, 0.22);
+      --orange: #b25000;
+      --orange-bg: rgba(255, 149, 0, 0.13);
+      --teal: #0071a4;
+      --teal-bg: rgba(48, 176, 199, 0.14);
+      --neutral-pill: rgba(0, 0, 0, 0.055);
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.045), 0 1px 2px rgba(0, 0, 0, 0.03);
+      --shadow-hover: 0 16px 38px rgba(0, 0, 0, 0.09), 0 2px 8px rgba(0, 0, 0, 0.04);
+      --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    html.dark {
+      --canvas: #000000;
+      --surface: #1c1c1e;
+      --surface-secondary: #2c2c2e;
+      --ink: #f5f5f7;
+      --ink-secondary: #98989d;
+      --border: rgba(255, 255, 255, 0.12);
+      --spine-track: rgba(255, 255, 255, 0.14);
+      --glass: rgba(28, 28, 30, 0.84);
+      --blue: #0a84ff;
+      --blue-bg: rgba(10, 132, 255, 0.18);
+      --blue-glow: rgba(10, 132, 255, 0.4);
+      --indigo: #a5a3ff;
+      --indigo-bg: rgba(125, 122, 255, 0.2);
+      --indigo-glow: rgba(125, 122, 255, 0.42);
+      --amber: #ff9f0a;
+      --amber-line: #ff9f0a;
+      --amber-bg: rgba(255, 159, 10, 0.18);
+      --sticky-surface: #2b2413;
+      --sticky-border: rgba(255, 159, 10, 0.32);
+      --sticky-blue-bg: #172338;
+      --sticky-green-bg: #132a20;
+      --sticky-rose-bg: #2e171e;
+      --green: #30d158;
+      --green-dot: #30d158;
+      --green-bg: rgba(48, 209, 88, 0.12);
+      --green-border: rgba(48, 209, 88, 0.25);
+      --orange: #ff9f0a;
+      --orange-bg: rgba(255, 159, 10, 0.18);
+      --teal: #64d2ff;
+      --teal-bg: rgba(100, 210, 255, 0.16);
+      --neutral-pill: rgba(255, 255, 255, 0.09);
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      --shadow-hover: 0 16px 40px rgba(0, 0, 0, 0.68);
+      --shadow-float: 0 18px 44px rgba(0, 0, 0, 0.65);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+        "PingFang TC", "Helvetica Neue", "Noto Sans TC", sans-serif;
+      background-color: var(--canvas);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Sticky Apple Frosted Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--glass);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0071e3 0%, #5856d6 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+      box-shadow: 0 2px 8px rgba(0, 113, 227, 0.28);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: var(--neutral-pill);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-color: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 32px 6px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236e6e73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .pill-select:hover,
+    .pill-select:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px var(--blue-bg);
+    }
+
+    .pill-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--blue);
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--neutral-pill);
+      padding: 3px;
+      border-radius: 999px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px var(--blue-bg);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 34px 24px 110px;
+    }
+
+    .hero {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 28px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 13px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-bottom: 12px;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green-dot);
+    }
+
+    .hero h2 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+
+    .hero-sub {
+      margin: 8px 0 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 46px;
+    }
+
+    @media (max-width: 768px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .stat-value {
+      margin-top: 4px;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-unit {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--ink-secondary);
+      margin-left: 3px;
+    }
+
+    /* Centered Vertical Spine */
+    .spine-wrapper {
+      position: relative;
+      padding: 8px 0 24px;
+    }
+
+    .spine-track {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      transform: translateX(-50%);
+      background: var(--spine-track);
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .spine-progress {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 3px;
+      height: 0px;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #0071e3 0%, #5856d6 50%, #ff9500 78%, #34c759 100%);
+      border-radius: 999px;
+      box-shadow: 0 0 14px var(--blue-glow);
+      pointer-events: none;
+      transition: height 80ms linear;
+    }
+
+    .timeline-flow {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .day-divider {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      justify-content: center;
+      margin: 14px 0 4px;
+      opacity: 0;
+      transform: translateY(14px) scale(0.95);
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .day-divider.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .day-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .day-pill .weekday {
+      font-weight: 500;
+      color: var(--ink-secondary);
+      font-size: 12px;
+    }
+
+    .day-pill .count {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--blue);
+      background: var(--blue-bg);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .timeline-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .slot-left { grid-column: 1; justify-self: end; width: 100%; }
+    .slot-right { grid-column: 3; justify-self: start; width: 100%; }
+
+    .axis-cell {
+      grid-column: 2;
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .axis-dot {
+      position: relative;
+      z-index: 4;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 3px solid var(--blue);
+      transform: scale(0.4);
+      opacity: 0;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.4s ease,
+        box-shadow 0.45s ease;
+    }
+
+    .axis-dot.gitlab { border-color: var(--indigo); }
+    .axis-dot.sticky { border-color: var(--amber-line); }
+
+    .timeline-row.is-visible .axis-dot {
+      transform: scale(1);
+      opacity: 1;
+      box-shadow: 0 0 0 6px var(--blue-bg);
+    }
+
+    .timeline-row.is-visible .axis-dot.gitlab { box-shadow: 0 0 0 6px var(--indigo-bg); }
+    .timeline-row.is-visible .axis-dot.sticky { box-shadow: 0 0 0 6px var(--amber-bg); }
+
+    .axis-branch {
+      position: absolute;
+      top: 50%;
+      height: 2px;
+      width: 32px;
+      background: var(--blue);
+      opacity: 0.45;
+      transform: scaleX(0);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+    }
+
+    .axis-branch.gitlab { background: var(--indigo); }
+    .axis-branch.sticky { background: var(--amber-line); }
+
+    .axis-branch.to-left { right: 50%; transform-origin: right center; }
+    .axis-branch.to-right { left: 50%; transform-origin: left center; }
+    .timeline-row.is-visible .axis-branch { transform: scaleX(1); }
+
+    .card-reveal {
+      opacity: 0;
+      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, opacity;
+    }
+
+    .card-reveal.from-left { transform: translateX(34px) translateY(18px) scale(0.95); }
+    .card-reveal.from-right { transform: translateX(-34px) translateY(18px) scale(0.95); }
+    .timeline-row.is-visible .card-reveal { opacity: 1; transform: translateX(0) translateY(0) scale(1); }
+
+    /* Cards */
+    .change-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+    }
+
+    .change-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .change-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3.5px;
+    }
+
+    .change-card.jira-linked::before { background: linear-gradient(90deg, #0071e3, #30b0c7); }
+    .change-card.direct-gitlab::before { background: linear-gradient(90deg, #5856d6, #af52de); }
+
+    /* 3rd Card Type: Apple Notes Sticky Card on Timeline */
+    .change-card.sticky-card {
+      background: var(--sticky-surface);
+      border-color: var(--sticky-border);
+    }
+    .change-card.sticky-card::before {
+      background: linear-gradient(90deg, #ff9500, #ffcc00);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .type-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .type-pill.jira { background: var(--blue-bg); color: var(--blue); }
+    .type-pill.gitlab { background: var(--indigo-bg); color: var(--indigo); }
+    .type-pill.sticky { background: var(--amber-bg); color: var(--amber); }
+
+    .ref-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--neutral-pill);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .impact-tag {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .tag-stability { background: var(--teal-bg); color: var(--teal); }
+    .tag-performance { background: var(--green-bg); color: var(--green); }
+    .tag-dx { background: var(--indigo-bg); color: var(--indigo); }
+    .tag-security { background: var(--orange-bg); color: var(--orange); }
+    .tag-feature { background: var(--blue-bg); color: var(--blue); }
+    .tag-maintenance { background: var(--neutral-pill); color: var(--ink-secondary); }
+
+    .card-title {
+      margin: 11px 0 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.35;
+    }
+
+    .sticky-body {
+      margin: 10px 0 0;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--ink);
+      white-space: pre-line;
+    }
+
+    .section-label {
+      margin: 12px 0 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    .changes-list {
+      margin: 0;
+      padding-left: 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13.5px;
+    }
+
+    .impact-box {
+      margin-top: 13px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+    }
+
+    .impact-box-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--green);
+    }
+
+    .impact-box p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .card-footer {
+      margin-top: 13px;
+      padding-top: 11px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    .footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .link-btn.amber { color: var(--amber); }
+    .link-btn:hover { text-decoration: underline; }
+
+    .drawer-box {
+      margin-top: 11px;
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--surface-secondary);
+      border: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+    }
+
+    .drawer-box.open { display: flex; }
+
+    .evidence-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    /* Inline Card Comments (Option C part 2) */
+    .comment-item {
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .comment-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+
+    .comment-form {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .comment-form input {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+
+    .comment-form .nick-input { width: 96px; }
+    .comment-form .msg-input { flex: 1; min-width: 140px; }
+
+    .comment-form button {
+      border: none;
+      border-radius: 8px;
+      background: var(--blue);
+      color: #fff;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    /* Floating Sticky Board Button + Slide-Over Frosted Glass Drawer (Option C part 1) */
+    .floating-sticky-btn {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 45;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--sticky-border);
+      background: var(--glass);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: var(--shadow-float);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .floating-sticky-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+    }
+
+    .floating-badge {
+      background: var(--amber-line);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sticky-drawer {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      width: min(420px, calc(100vw - 24px));
+      z-index: 55;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      background: var(--glass);
+      backdrop-filter: saturate(180%) blur(28px);
+      -webkit-backdrop-filter: saturate(180%) blur(28px);
+      box-shadow: var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(calc(100% + 24px));
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .sticky-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .drawer-header h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .drawer-close {
+      border: none;
+      background: var(--neutral-pill);
+      color: var(--ink);
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .drawer-composer {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      background: var(--surface-secondary);
+    }
+
+    .drawer-composer input[type="text"],
+    .drawer-composer input[type="date"],
+    .drawer-composer textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12.5px;
+      font-family: inherit;
+      resize: vertical;
+    }
+
+    .composer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .color-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .color-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+
+    .color-dot.selected {
+      border-color: var(--ink);
+      transform: scale(1.1);
+    }
+
+    .pin-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .post-btn {
+      border: none;
+      border-radius: 999px;
+      background: var(--amber-line);
+      color: #fff;
+      padding: 7px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .drawer-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .note-tile {
+      border-radius: 14px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .note-tile.yellow { background: var(--sticky-surface); border-color: var(--sticky-border); }
+    .note-tile.blue { background: var(--sticky-blue-bg); }
+    .note-tile.green { background: var(--sticky-green-bg); }
+    .note-tile.rose { background: var(--sticky-rose-bg); }
+
+    .note-tile-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    .note-tile-text {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .note-tile-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+    }
+
+    /* Timeline End Cap */
+    .spine-end {
+      position: relative;
+      z-index: 5;
+      margin-top: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .spine-end-cap {
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    .expand-range-btn {
+      border: none;
+      border-radius: 999px;
+      background: var(--blue);
+      color: #ffffff;
+      padding: 8px 18px;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 2px 10px var(--blue-glow);
+    }
+
+    .empty-state {
+      position: relative;
+      z-index: 5;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--ink-secondary);
+    }
+
+    @media (max-width: 860px) {
+      .spine-track, .spine-progress { left: 20px; transform: none; }
+      .day-divider { justify-content: flex-start; padding-left: 44px; }
+      .timeline-row { grid-template-columns: 40px minmax(0, 1fr); }
+      .axis-cell { grid-column: 1; grid-row: 1; }
+      .slot-left, .slot-right { grid-column: 2; grid-row: 1; justify-self: stretch; }
+      .axis-branch { width: 20px; left: 50%; right: auto; transform-origin: left center; }
+      .card-reveal.from-left, .card-reveal.from-right {
+        transform: translateX(-20px) translateY(16px) scale(0.96);
+      }
+      .floating-sticky-btn { right: 16px; bottom: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-row">
+        <div class="brand">
+          <div class="brand-icon">IT</div>
+          <div>
+            <h1 class="brand-title">
+              ITStory
+              <span id="brandTag" class="brand-tag"></span>
+            </h1>
+          </div>
+        </div>
+
+        <div class="controls-right">
+          <select id="timeRangeSelect" class="pill-select" aria-label="Time Range"></select>
+          <button id="langToggle" class="pill-btn" type="button"></button>
+          <button id="themeToggle" class="pill-btn" type="button"></button>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <div id="segmentedTabs" class="segmented" role="tablist"></div>
+        <select id="repoSelect" class="pill-select"></select>
+        <div class="search-box">
+          <input id="searchInput" type="text" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <span class="sync-dot"></span>
+        <span id="heroEyebrow"></span>
+      </div>
+      <h2 id="periodTitle"></h2>
+      <p id="periodWindow" class="hero-sub mono"></p>
+    </section>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div id="lblStatDays" class="stat-label"></div>
+        <div class="stat-value"><span id="statDays">0</span><span id="unitDays" class="stat-unit"></span></div>
+      </div>
+      <div class="stat-card">
+        <div id="lblStatJira" class="stat-label"></div>
+        <div class="stat-value" style="color: var(--blue);"><span id="statJira">0</span><span id="unitJira" class="stat-unit"></span></div>
+      </div>
+      <div class="stat-card">
+        <div id="lblStatGitLab" class="stat-label"></div>
+        <div class="stat-value" style="color: var(--indigo);"><span id="statGitLab">0</span><span id="unitGitLab" class="stat-unit"></span></div>
+      </div>
+      <div class="stat-card">
+        <div id="lblStatSticky" class="stat-label"></div>
+        <div class="stat-value" style="color: var(--amber);"><span id="statSticky">0</span><span id="unitSticky" class="stat-unit"></span></div>
+      </div>
+    </section>
+
+    <section id="spineWrapper" class="spine-wrapper">
+      <div class="spine-track"></div>
+      <div id="spineProgress" class="spine-progress"></div>
+      <div id="timelineRoot" class="timeline-flow"></div>
+      <div id="spineEnd" class="spine-end"></div>
+    </section>
+  </main>
+
+  <!-- Floating Sticky Board Trigger (Option C) -->
+  <button id="openStickyBtn" class="floating-sticky-btn" type="button">
+    <span>📝</span>
+    <span id="floatingStickyText"></span>
+    <span id="floatingStickyCount" class="floating-badge">0</span>
+  </button>
+
+  <!-- Slide-Over Apple Glass Sticky Board Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <aside id="stickyDrawer" class="sticky-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <h3 id="drawerTitle"></h3>
+        <div id="drawerSubtitle" style="font-size:11.5px;color:var(--ink-secondary);"></div>
+      </div>
+      <button id="closeStickyBtn" class="drawer-close" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <form id="stickyForm" class="drawer-composer">
+      <div class="composer-row">
+        <input id="stickyAuthor" type="text" style="width:130px;" required />
+        <div class="color-dots" id="colorPicker">
+          <button type="button" class="color-dot selected" data-color="yellow" style="background:#fde68a;" title="Yellow"></button>
+          <button type="button" class="color-dot" data-color="blue" style="background:#bfdbfe;" title="Blue"></button>
+          <button type="button" class="color-dot" data-color="green" style="background:#a7f3d0;" title="Green"></button>
+          <button type="button" class="color-dot" data-color="rose" style="background:#fecdd3;" title="Rose"></button>
+        </div>
+      </div>
+      <input id="stickyTitle" type="text" />
+      <textarea id="stickyContent" rows="2" required></textarea>
+      <div class="composer-row">
+        <label class="pin-row">
+          <input id="stickyPinCheck" type="checkbox" checked />
+          <span id="lblPinTimeline"></span>
+        </label>
+        <input id="stickyPinDate" type="date" value="2026-12-07" style="width:132px;" />
+      </div>
+      <div class="composer-row" style="justify-content:flex-end;">
+        <button id="stickySubmitBtn" class="post-btn" type="submit"></button>
+      </div>
+    </form>
+
+    <div id="stickyList" class="drawer-list"></div>
+  </aside>
+
+  <script>
+    const I18N = {
+      zh: {
+        brandTag: "團隊技術大紀元 · 設計預覽",
+        heroEyebrow: "滑鼠滾輪往下滑動，中央主軸會隨進度發亮並左右長出變更卡片",
+        ranges: {
+          week: "Week（近 7 天）",
+          month: "Month（近 30 天）",
+          year: "Year（近 1 年）"
+        },
+        periodTitles: {
+          week: "本週技術脈絡（近 7 天）",
+          month: "本月技術脈絡（近 30 天）",
+          year: "年度技術大紀元（近 1 年）"
+        },
+        tabs: {
+          all: "全部",
+          jira_linked: "Jira 關聯",
+          direct_gitlab: "GitLab 直接",
+          sticky_note: "團隊便利貼"
+        },
+        allRepos: "所有 Repo",
+        searchPlaceholder: "搜尋變更內容、效益、Jira 單號、便利貼或作者...",
+        themeDark: "深色模式",
+        themeLight: "淺色模式",
+        langBtn: "🌐 EN",
+        stats: {
+          days: ["活躍紀錄天數", "天"],
+          jira: ["Jira 關聯變更卡", "張"],
+          gitlab: ["GitLab 直接變更卡", "張"],
+          sticky: ["時間軸便利貼", "張"]
+        },
+        cardType: {
+          jira_linked: "Jira 關聯變更",
+          direct_gitlab: "GitLab 直接變更",
+          sticky_note: "團隊便利貼"
+        },
+        changesLabel: "執行的變更",
+        impactLabel: "✦ 帶來的效益",
+        evidenceOpen: (commits, jiras) => `原始依據（${commits} Commit${jiras ? ` · ${jiras} Jira` : ""}） ▾`,
+        evidenceClose: "收合原始依據 ▴",
+        notesBtn: (n) => `註記 (${n})`,
+        notesPlaceholderNick: "暱稱",
+        notesPlaceholderMsg: "針對這張卡片留下一句註記...",
+        notesSend: "留言",
+        floatingSticky: "團隊便利貼",
+        drawerTitle: "團隊便利貼牆（Sticky Board）",
+        drawerSubtitle: "留下團隊里程碑、慶功或提醒，可選擇同步釘選到時間軸",
+        stickyAuthorPh: "你的暱稱",
+        stickyTitlePh: "標題（選填，釘選到時間軸時顯示）",
+        stickyContentPh: "寫下想分享的事、上線紀念或復盤結論...",
+        pinToTimeline: "同步釘選到時間軸",
+        postSticky: "貼上便利貼",
+        pinnedBadge: "📌 已釘選於時間軸",
+        boardOnlyBadge: "僅留於留言牆",
+        togglePin: "切換釘選",
+        deleteNote: "刪除",
+        emptyState: "此篩選條件下尚無紀錄，請試著切換時間範圍或清除關鍵字。",
+        dayChangesCount: (n) => `${n} 項紀錄`,
+        endWeek: "已顯示近 7 天所有紀錄",
+        endMonth: "已顯示近 30 天所有紀錄",
+        endYear: "已抵達近 1 年大紀元時間軸起點",
+        jumpMonth: "展開至 Month（近 30 天）查看更多",
+        jumpYear: "展開至 Year（近 1 年大紀元）查看更多",
+        formatDay: (dayKey, weekdayZh) => {
+          const [y, m, d] = dayKey.split("-");
+          return { dateText: `${y} 年 ${Number(m)} 月 ${Number(d)} 日`, weekdayText: weekdayZh };
+        }
+      },
+      en: {
+        brandTag: "Engineering Chronicle · Preview",
+        heroEyebrow: "Scroll down to illuminate the center spine and reveal cards on both sides",
+        ranges: {
+          week: "Week (Last 7 days)",
+          month: "Month (Last 30 days)",
+          year: "Year (Last 1 year)"
+        },
+        periodTitles: {
+          week: "Weekly Engineering Pulse (7 Days)",
+          month: "Monthly Engineering Pulse (30 Days)",
+          year: "Annual Engineering Chronicle (1 Year)"
+        },
+        tabs: {
+          all: "All",
+          jira_linked: "Jira Linked",
+          direct_gitlab: "Direct GitLab",
+          sticky_note: "Sticky Notes"
+        },
+        allRepos: "All Repos",
+        searchPlaceholder: "Search changes, impact, Jira key, sticky note, or author...",
+        themeDark: "Dark Mode",
+        themeLight: "Light Mode",
+        langBtn: "🌐 中文",
+        stats: {
+          days: ["Active Days", "days"],
+          jira: ["Jira-Linked Cards", "cards"],
+          gitlab: ["Direct GitLab Cards", "cards"],
+          sticky: ["Pinned Stickies", "notes"]
+        },
+        cardType: {
+          jira_linked: "Jira Linked",
+          direct_gitlab: "Direct GitLab",
+          sticky_note: "Team Sticky"
+        },
+        changesLabel: "Changes Executed",
+        impactLabel: "✦ Business & Tech Impact",
+        evidenceOpen: (commits, jiras) => `Sources (${commits} Commit${jiras ? ` · ${jiras} Jira` : ""}) ▾`,
+        evidenceClose: "Hide Sources ▴",
+        notesBtn: (n) => `Notes (${n})`,
+        notesPlaceholderNick: "Name",
+        notesPlaceholderMsg: "Add a quick note on this change...",
+        notesSend: "Post",
+        floatingSticky: "Sticky Board",
+        drawerTitle: "Team Sticky Board",
+        drawerSubtitle: "Share milestones, shout-outs, or reminders; optionally pin to timeline",
+        stickyAuthorPh: "Your name",
+        stickyTitlePh: "Title (optional when pinned to timeline)",
+        stickyContentPh: "Write a team milestone, release celebration, or retro takeaway...",
+        pinToTimeline: "Pin to Timeline",
+        postSticky: "Post Sticky",
+        pinnedBadge: "📌 Pinned on Timeline",
+        boardOnlyBadge: "Board Only",
+        togglePin: "Toggle Pin",
+        deleteNote: "Delete",
+        emptyState: "No entries match your current filters. Try expanding the time range or clearing search.",
+        dayChangesCount: (n) => `${n} ${n === 1 ? "entry" : "entries"}`,
+        endWeek: "Showing all entries from the last 7 days",
+        endMonth: "Showing all entries from the last 30 days",
+        endYear: "Reached the start of the 1-year chronicle",
+        jumpMonth: "Expand to Month (30 Days)",
+        jumpYear: "Expand to Year (1 Year)",
+        formatDay: (dayKey, weekdayEn) => {
+          const dt = new Date(dayKey + "T00:00:00Z");
+          const label = new Intl.DateTimeFormat("en-US", {
+            timeZone: "UTC",
+            month: "short",
+            day: "numeric",
+            year: "numeric"
+          }).format(dt);
+          return { dateText: label, weekdayText: weekdayEn };
+        }
+      }
+    };
+
+    const MOCK_CARDS = [
+      {
+        id: "c1",
+        dayKey: "2026-12-07",
+        weekday: { zh: "週一", en: "Mon" },
+        daysAgo: 0,
+        cardType: "jira_linked",
+        impactCategory: "stability",
+        repo: "Payment Service",
+        author: "Kevin Lin",
+        jiraKeys: [{ key: "PAY-412", status: "Done", summary: { zh: "優化信用卡 3DS Webhook 逾時重試與對帳機制", en: "Optimize 3DS webhook retry and timeout reconciliation" } }],
+        commits: [
+          { sha: "a104f92", title: "feat(PAY-412): add idempotent 3DS webhook retry queue", mr: "!384" },
+          { sha: "b218c31", title: "test(PAY-412): cover issuer timeout reconciliation edge cases", mr: "!384" }
+        ],
+        zh: {
+          title: "結帳金流 3DS 驗證非同步重試機制上線",
+          impactLabel: "穩定度提升",
+          changes: [
+            "於 Payment Service 新增 3DS Webhook 冪等驗證與指數退避重試佇列",
+            "補齊發卡行逾時（Timeout > 8s）時的自動狀態對帳補償排程",
+            "於結帳前端輪詢加入即時狀態提示，避免使用者重複送單"
+          ],
+          impact: "將跨行 3DS 驗證失敗率由 3.4% 降至 0.4%，預估每月可挽回約 180 筆異常中斷交易。"
+        },
+        en: {
+          title: "Async 3DS Verification Retry Queue Shipped",
+          impactLabel: "Stability",
+          changes: [
+            "Added idempotent 3DS webhook verification and exponential backoff retry queue in Payment Service",
+            "Implemented automated reconciliation job when issuer bank times out (> 8s)",
+            "Added live status feedback in checkout polling to prevent duplicate submissions"
+          ],
+          impact: "Reduced cross-bank 3DS failure rate from 3.4% to 0.4%, recovering ~180 interrupted transactions per month."
+        }
+      },
+      {
+        id: "c2",
+        dayKey: "2026-12-07",
+        weekday: { zh: "週一", en: "Mon" },
+        daysAgo: 0,
+        cardType: "direct_gitlab",
+        impactCategory: "dx",
+        repo: "Infra Pipeline",
+        author: "Mia Chen",
+        jiraKeys: [],
+        commits: [
+          { sha: "c891e07", title: "ci: fix buildx registry cache key & trim base image", mr: "!129" }
+        ],
+        zh: {
+          title: "修復 Docker Buildx 多架構快取失效導致 CI 變慢問題",
+          impactLabel: "開發與交付體驗",
+          changes: [
+            "調整 .gitlab-ci.yml 的 registry cache-from 與 inline cache 參數",
+            "升級 Node 基底映像並精簡非必要建置相依套件"
+          ],
+          impact: "main 分支建置時間由 11 分鐘縮短至 4 分鐘，每天替全團隊節省超過 45 分鐘等待時間。"
+        },
+        en: {
+          title: "Fixed Docker Buildx Cache Miss Slowing Down CI",
+          impactLabel: "DevEx",
+          changes: [
+            "Tuned registry cache-from and inline cache parameters in .gitlab-ci.yml",
+            "Upgraded Node slim base image and pruned redundant build dependencies"
+          ],
+          impact: "Cut main-branch build duration from 11 mins to 4 mins, saving the team over 45 mins daily."
+        }
+      },
+      {
+        id: "c3",
+        dayKey: "2026-12-06",
+        weekday: { zh: "週日", en: "Sun" },
+        daysAgo: 1,
+        cardType: "jira_linked",
+        impactCategory: "performance",
+        repo: "Web Console",
+        author: "Jason Wu",
+        jiraKeys: [{ key: "WEB-885", status: "Done", summary: { zh: "商戶後台訂單列表查詢效能優化與 Cursor 分頁", en: "Merchant order list query optimization & cursor pagination" } }],
+        commits: [
+          { sha: "d402b11", title: "perf(WEB-885): switch merchant order table to cursor pagination", mr: "!512" }
+        ],
+        zh: {
+          title: "訂單查詢頁引入 Redis 熱資料快取與複合索引",
+          impactLabel: "效能優化",
+          changes: [
+            "針對最近 30 天訂單明細查詢實作 Read-Through Redis 快取（TTL 120 秒）",
+            "於 orders 資料表新增 (merchant_id, created_at DESC) 複合索引避免全表掃描",
+            "Web Console 列表頁支援 cursor-based 分頁，移除高成本 OFFSET 查詢"
+          ],
+          impact: "尖峰時段訂單查詢 API P95 延遲由 680ms 降至 92ms，資料庫 CPU 負載下降 42%。"
+        },
+        en: {
+          title: "Redis Hot-Cache & Composite Index for Order Queries",
+          impactLabel: "Performance",
+          changes: [
+            "Added read-through Redis caching (120s TTL) for recent 30-day order lookups",
+            "Created composite index (merchant_id, created_at DESC) on orders table",
+            "Migrated Web Console table to cursor-based pagination, eliminating heavy OFFSET scans"
+          ],
+          impact: "Dropped peak API P95 latency from 680ms to 92ms and lowered DB CPU load by 42%."
+        }
+      },
+      {
+        id: "c4",
+        dayKey: "2026-12-04",
+        weekday: { zh: "週五", en: "Fri" },
+        daysAgo: 3,
+        cardType: "direct_gitlab",
+        impactCategory: "security",
+        repo: "Payment Service",
+        author: "Kevin Lin",
+        jiraKeys: [],
+        commits: [
+          { sha: "e553a19", title: "hotfix: match jwk kid during key rotation overlap window", mr: "!381" }
+        ],
+        zh: {
+          title: "緊急修補內網 JWT 簽章金鑰輪替邊界條件",
+          impactLabel: "資安強化",
+          changes: [
+            "修正金鑰輪替窗口期間（舊新金鑰並行 15 分鐘）未正確比對 kid 的問題",
+            "補充單元測試涵蓋多組 JWK 同時驗證情境"
+          ],
+          impact: "消除每週金鑰自動輪替時的短暫 401 登出異常，確保零停機認證切換。"
+        },
+        en: {
+          title: "Hotfix Internal JWT Key Rotation Overlap Edge Case",
+          impactLabel: "Security",
+          changes: [
+            "Fixed missing JWK kid matching during the 15-minute dual-key rotation window",
+            "Added unit tests covering simultaneous multi-JWK verification"
+          ],
+          impact: "Eliminated transient 401 logouts during weekly automated key rotations."
+        }
+      },
+      {
+        id: "c5",
+        dayKey: "2026-11-19",
+        weekday: { zh: "週四", en: "Thu" },
+        daysAgo: 18,
+        cardType: "jira_linked",
+        impactCategory: "security",
+        repo: "Payment Service",
+        author: "Alice Chou",
+        jiraKeys: [{ key: "SEC-74", status: "Done", summary: { zh: "商戶 API Key 支援細粒度 Scope 權限控管", en: "Granular RBAC scopes for merchant API keys" } }],
+        commits: [
+          { sha: "3301f55", title: "feat(SEC-74): enforce granular api key scopes in gateway middleware", mr: "!360" }
+        ],
+        zh: {
+          title: "實作商戶 API Key 細粒度權限控管（RBAC Scope）",
+          impactLabel: "資安強化",
+          changes: [
+            "將單一全域 API Key 拆分為 read:orders、write:refunds、read:settlement 等權限範圍",
+            "於閘道中介層加入 scope 驗證與失敗審計日誌"
+          ],
+          impact: "符合企業客戶資安稽核要求，降低單一金鑰外洩時的橫向影響半徑。"
+        },
+        en: {
+          title: "Granular RBAC Scopes for Merchant API Keys",
+          impactLabel: "Security",
+          changes: [
+            "Split monolithic API keys into fine-grained scopes (read:orders, write:refunds, read:settlement)",
+            "Enforced scope validation and failure audit logging in gateway middleware"
+          ],
+          impact: "Satisfies enterprise security audits and limits blast radius if a single key leaks."
+        }
+      },
+      {
+        id: "c6",
+        dayKey: "2026-10-12",
+        weekday: { zh: "週一", en: "Mon" },
+        daysAgo: 56,
+        cardType: "jira_linked",
+        impactCategory: "performance",
+        repo: "Infra Pipeline",
+        author: "Mia Chen",
+        jiraKeys: [{ key: "INFRA-132", status: "Done", summary: { zh: "核心服務資料庫導入 PgBouncer Transaction Pooling", en: "Enable PgBouncer transaction pooling for core DB" } }],
+        commits: [
+          { sha: "5520d71", title: "feat(INFRA-132): enable pgbouncer transaction pooling for core db", mr: "!102" }
+        ],
+        zh: {
+          title: "完成資料庫連線池 PgBouncer Transaction Pooling 遷移",
+          impactLabel: "效能優化",
+          changes: [
+            "重構長事務查詢邏輯，使核心服務全面相容 PgBouncer Transaction 模式",
+            "設定每個服務最大連線上限與連線洩漏自動回收超時"
+          ],
+          impact: "PostgreSQL 尖峰同時連線數從 420 降至 65，替大型促銷檔期釋放充足擴展餘裕。"
+        },
+        en: {
+          title: "Migrated Core DB to PgBouncer Transaction Pooling",
+          impactLabel: "Performance",
+          changes: [
+            "Refactored long transactions across core services for PgBouncer transaction-mode compatibility",
+            "Configured per-service pool caps and automatic idle-leak reclamation"
+          ],
+          impact: "Slashed peak PostgreSQL connections from 420 to 65 ahead of major traffic events."
+        }
+      }
+    ];
+
+    // Pre-seeded Inline Card Comments (Option C part 2)
+    const CARD_COMMENTS = {
+      c1: [
+        { author: "Darren", time: "12/07 18:20", text: { zh: "上線後觀察 4 小時，3DS 超時重試成功率 100%，感謝 Kevin！", en: "Monitored for 4 hrs post-deploy — 100% retry recovery on 3DS timeouts. Kudos Kevin!" } }
+      ],
+      c3: [
+        { author: "Alice", time: "12/06 21:05", text: { zh: "大商戶反應訂單頁秒開，客服客訴直接歸零。", en: "Enterprise merchants report instant order-page loads — zero support tickets today." } }
+      ]
+    };
+
+    // Pre-seeded Sticky Notes (Option C part 1 & 3)
+    const STICKY_NOTES = [
+      {
+        id: "s1",
+        author: "Darren",
+        color: "yellow",
+        pinnedToTimeline: true,
+        dayKey: "2026-12-07",
+        daysAgo: 0,
+        weekday: { zh: "週一", en: "Mon" },
+        createdAt: "12/07 19:30",
+        title: { zh: "雙十二壓測零降級達標 🎉", en: "12.12 Load Test Passed with Zero Degradation 🎉" },
+        content: { zh: "今天全體後端與 SRE 完成 3 倍尖峰流量演練，結帳與查詢服務 P95 全數達標，晚上團隊聚餐慶祝！", en: "Backend & SRE completed 3x peak load rehearsal with all P95 SLOs green. Team celebration tonight!" }
+      },
+      {
+        id: "s2",
+        author: "Mia Chen",
+        color: "blue",
+        pinnedToTimeline: true,
+        dayKey: "2026-11-22",
+        daysAgo: 15,
+        weekday: { zh: "週日", en: "Sun" },
+        createdAt: "11/22 16:10",
+        title: { zh: "內網 GitLab 升級 v17.5 完成", en: "Self-Hosted GitLab Upgraded to v17.5" },
+        content: { zh: "維護窗口 25 分鐘內無痛完成升級，CI Runner 同步開啟新快取清理排程。", en: "Completed upgrade smoothly inside 25-min maintenance window with new runner cache pruning." }
+      },
+      {
+        id: "s3",
+        author: "Alice Chou",
+        color: "green",
+        pinnedToTimeline: false,
+        dayKey: "2026-12-07",
+        daysAgo: 0,
+        weekday: { zh: "週一", en: "Mon" },
+        createdAt: "12/07 11:45",
+        title: { zh: "本週五 Tech Sharing 預告", en: "Friday Tech Sharing Reminder" },
+        content: { zh: "週五下午 4 點分享 OpenTelemetry 在支付鏈路的實戰踩坑筆記，會議室 402！", en: "Sharing OpenTelemetry tracing lessons on payment flows this Friday 4 PM at Room 402!" }
+      }
+    ];
+
+    const RANGE_META = {
+      week: { window: "2026-12-01 — 2026-12-07", maxDaysAgo: 6 },
+      month: { window: "2026-11-08 — 2026-12-07", maxDaysAgo: 29 },
+      year: { window: "2025-12-08 — 2026-12-07", maxDaysAgo: 364 }
+    };
+
+    const state = {
+      lang: localStorage.getItem("itstory-preview-lang") || "zh",
+      range: "month",
+      type: "all",
+      repo: "all",
+      query: "",
+      selectedColor: "yellow",
+      openEvidenceIds: new Set(),
+      openCommentIds: new Set()
+    };
+
+    let revealObserver = null;
+
+    function t() { return I18N[state.lang]; }
+
+    function localized(val) {
+      if (val && typeof val === "object" && ("zh" in val || "en" in val)) {
+        return val[state.lang] ?? val.zh ?? val.en;
+      }
+      return val;
+    }
+
+    function computeDaysAgo(dayKey) {
+      const ref = new Date("2026-12-07T00:00:00Z").getTime();
+      const target = new Date(dayKey + "T00:00:00Z").getTime();
+      return Math.max(0, Math.round((ref - target) / 86400000));
+    }
+
+    function weekdayForDayKey(dayKey) {
+      const dt = new Date(dayKey + "T00:00:00Z");
+      const zh = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"][dt.getUTCDay()];
+      const en = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dt.getUTCDay()];
+      return { zh, en };
+    }
+
+    function updateSpineProgress() {
+      const wrapper = document.getElementById("spineWrapper");
+      const progress = document.getElementById("spineProgress");
+      if (!wrapper || !progress) return;
+      const rect = wrapper.getBoundingClientRect();
+      const viewportCenter = window.innerHeight * 0.58;
+      const clamped = Math.max(0, Math.min(rect.height, viewportCenter - rect.top));
+      progress.style.height = clamped + "px";
+    }
+
+    function setupScrollReveal() {
+      if (revealObserver) revealObserver.disconnect();
+      const targets = document.querySelectorAll(".day-divider, .timeline-row");
+      if (!("IntersectionObserver" in window)) {
+        targets.forEach((el) => el.classList.add("is-visible"));
+        return;
+      }
+      revealObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) entry.target.classList.add("is-visible");
+          });
+        },
+        { threshold: 0.1, rootMargin: "0px 0px -30px 0px" }
+      );
+      targets.forEach((el) => revealObserver.observe(el));
+    }
+
+    function renderChrome() {
+      const tr = t();
+      document.documentElement.lang = state.lang === "zh" ? "zh-Hant" : "en";
+      document.getElementById("brandTag").textContent = tr.brandTag;
+      document.getElementById("heroEyebrow").textContent = tr.heroEyebrow;
+      document.getElementById("langToggle").textContent = tr.langBtn;
+      const isDark = document.documentElement.classList.contains("dark");
+      document.getElementById("themeToggle").textContent = isDark ? tr.themeLight : tr.themeDark;
+
+      const rangeSel = document.getElementById("timeRangeSelect");
+      rangeSel.innerHTML = Object.entries(tr.ranges)
+        .map(([val, label]) => `<option value="${val}" ${state.range === val ? "selected" : ""}>${label}</option>`)
+        .join("");
+
+      const tabsEl = document.getElementById("segmentedTabs");
+      tabsEl.innerHTML = Object.entries(tr.tabs)
+        .map(([val, label]) => `<button type="button" class="${state.type === val ? "active" : ""}" data-type="${val}">${label}</button>`)
+        .join("");
+      tabsEl.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.type = btn.getAttribute("data-type");
+          render();
+        });
+      });
+
+      const repoSel = document.getElementById("repoSelect");
+      const repos = ["Payment Service", "Web Console", "Infra Pipeline"];
+      repoSel.innerHTML =
+        `<option value="all" ${state.repo === "all" ? "selected" : ""}>${tr.allRepos}</option>` +
+        repos.map((r) => `<option value="${r}" ${state.repo === r ? "selected" : ""}>${r}</option>`).join("");
+
+      document.getElementById("searchInput").placeholder = tr.searchPlaceholder;
+      document.getElementById("lblStatDays").textContent = tr.stats.days[0];
+      document.getElementById("unitDays").textContent = tr.stats.days[1];
+      document.getElementById("lblStatJira").textContent = tr.stats.jira[0];
+      document.getElementById("unitJira").textContent = tr.stats.jira[1];
+      document.getElementById("lblStatGitLab").textContent = tr.stats.gitlab[0];
+      document.getElementById("unitGitLab").textContent = tr.stats.gitlab[1];
+      document.getElementById("lblStatSticky").textContent = tr.stats.sticky[0];
+      document.getElementById("unitSticky").textContent = tr.stats.sticky[1];
+
+      // Sticky Drawer Chrome
+      document.getElementById("floatingStickyText").textContent = tr.floatingSticky;
+      document.getElementById("floatingStickyCount").textContent = String(STICKY_NOTES.length);
+      document.getElementById("drawerTitle").textContent = tr.drawerTitle;
+      document.getElementById("drawerSubtitle").textContent = tr.drawerSubtitle;
+      document.getElementById("stickyAuthor").placeholder = tr.stickyAuthorPh;
+      document.getElementById("stickyTitle").placeholder = tr.stickyTitlePh;
+      document.getElementById("stickyContent").placeholder = tr.stickyContentPh;
+      document.getElementById("lblPinTimeline").textContent = tr.pinToTimeline;
+      document.getElementById("stickySubmitBtn").textContent = tr.postSticky;
+    }
+
+    function renderStickyDrawerList() {
+      const tr = t();
+      const listEl = document.getElementById("stickyList");
+      listEl.innerHTML = STICKY_NOTES.map((note) => {
+        const title = localized(note.title);
+        const content = localized(note.content);
+        return `
+          <div class="note-tile ${note.color}">
+            <div class="note-tile-head">
+              <strong>${note.author}</strong>
+              <span class="mono">${note.dayKey} · ${note.createdAt}</span>
+            </div>
+            ${title ? `<div style="font-size:13.5px;font-weight:600;">${title}</div>` : ""}
+            <p class="note-tile-text">${content}</p>
+            <div class="note-tile-actions">
+              <span style="color:${note.pinnedToTimeline ? "var(--amber)" : "var(--ink-secondary)"};font-weight:500;">
+                ${note.pinnedToTimeline ? tr.pinnedBadge : tr.boardOnlyBadge}
+              </span>
+              <div style="display:flex;gap:10px;">
+                <button type="button" class="link-btn amber" data-pin-note="${note.id}">${tr.togglePin}</button>
+                <button type="button" class="link-btn" style="color:var(--ink-secondary);" data-del-note="${note.id}">${tr.deleteNote}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll("[data-pin-note]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-pin-note");
+          const found = STICKY_NOTES.find((n) => n.id === id);
+          if (found) {
+            found.pinnedToTimeline = !found.pinnedToTimeline;
+            render();
+          }
+        });
+      });
+
+      listEl.querySelectorAll("[data-del-note]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-del-note");
+          const idx = STICKY_NOTES.findIndex((n) => n.id === id);
+          if (idx >= 0) {
+            STICKY_NOTES.splice(idx, 1);
+            render();
+          }
+        });
+      });
+    }
+
+    function buildCardHtml(item, side) {
+      const tr = t();
+      const comments = CARD_COMMENTS[item.id] || [];
+      const commentsOpen = state.openCommentIds.has(item.id);
+      const savedNick = localStorage.getItem("itstory-nickname") || "";
+
+      const commentsHtml = `
+        <div class="drawer-box ${commentsOpen ? "open" : ""}" id="comments-${item.id}">
+          ${comments.map((cm) => `
+            <div class="comment-item">
+              <div class="comment-meta">
+                <strong>${cm.author}</strong>
+                <span class="mono">${cm.time}</span>
+              </div>
+              <div>${localized(cm.text)}</div>
+            </div>
+          `).join("")}
+          <form class="comment-form" data-comment-form="${item.id}">
+            <input class="nick-input" type="text" value="${savedNick}" placeholder="${tr.notesPlaceholderNick}" required />
+            <input class="msg-input" type="text" placeholder="${tr.notesPlaceholderMsg}" required />
+            <button type="submit">${tr.notesSend}</button>
+          </form>
+        </div>
+      `;
+
+      if (item.cardType === "sticky_note") {
+        const title = localized(item.title) || tr.cardType.sticky_note;
+        const body = localized(item.content);
+        return `
+          <div class="card-reveal ${side === "left" ? "from-left" : "from-right"}">
+            <article class="change-card sticky-card">
+              <div class="card-top">
+                <div class="card-badges">
+                  <span class="type-pill sticky">📝 ${tr.cardType.sticky_note}</span>
+                  <span class="ref-pill mono">${item.dayKey}</span>
+                </div>
+              </div>
+              <h3 class="card-title">${title}</h3>
+              <p class="sticky-body">${body}</p>
+              <div class="card-footer">
+                <span>${item.author}</span>
+                <div class="footer-actions">
+                  <button class="link-btn amber" type="button" data-toggle-comments="${item.id}">
+                    💬 ${tr.notesBtn(comments.length)}
+                  </button>
+                </div>
+              </div>
+              ${commentsHtml}
+            </article>
+          </div>
+        `;
+      }
+
+      const isJira = item.cardType === "jira_linked";
+      const loc = item[state.lang];
+      const badgesHtml = isJira
+        ? `<span class="type-pill jira">${tr.cardType.jira_linked}</span>` +
+          item.jiraKeys.map((j) => `<span class="ref-pill mono">${j.key} · ${j.status}</span>`).join("")
+        : `<span class="type-pill gitlab">${tr.cardType.direct_gitlab}</span>` +
+          `<span class="ref-pill mono">${item.repo} · main</span>`;
+
+      const changesHtml = loc.changes.map((ch) => `<li>${ch}</li>`).join("");
+      const evidenceOpen = state.openEvidenceIds.has(item.id);
+
+      const jiraEvidence = item.jiraKeys
+        .map((j) => `<div class="evidence-row"><div><strong class="mono" style="color:var(--blue);margin-right:8px;">${j.key}</strong>${localized(j.summary)}</div><span style="color:var(--ink-secondary);">${j.status}</span></div>`)
+        .join("");
+      const commitEvidence = item.commits
+        .map((cm) => `<div class="evidence-row"><div><span class="mono" style="color:var(--blue);margin-right:8px;">${cm.sha}</span>${cm.title}</div><span class="mono" style="color:var(--indigo);">${cm.mr}</span></div>`)
+        .join("");
+
+      return `
+        <div class="card-reveal ${side === "left" ? "from-left" : "from-right"}">
+          <article class="change-card ${isJira ? "jira-linked" : "direct-gitlab"}">
+            <div class="card-top">
+              <div class="card-badges">${badgesHtml}</div>
+              <span class="impact-tag tag-${item.impactCategory}">${loc.impactLabel}</span>
+            </div>
+            <h3 class="card-title">${loc.title}</h3>
+            <div class="section-label">${tr.changesLabel}</div>
+            <ul class="changes-list">${changesHtml}</ul>
+            <div class="impact-box">
+              <div class="impact-box-label">${tr.impactLabel}</div>
+              <p>${loc.impact}</p>
+            </div>
+            <div class="card-footer">
+              <span>${isJira ? item.repo + " · " : ""}${item.author}</span>
+              <div class="footer-actions">
+                <button class="link-btn" type="button" data-toggle-comments="${item.id}">
+                  💬 ${tr.notesBtn(comments.length)}
+                </button>
+                <button class="link-btn" type="button" data-toggle-evidence="${item.id}">
+                  ${evidenceOpen ? tr.evidenceClose : tr.evidenceOpen(item.commits.length, item.jiraKeys.length)}
+                </button>
+              </div>
+            </div>
+            <div class="drawer-box ${evidenceOpen ? "open" : ""}" id="evidence-${item.id}">
+              ${jiraEvidence}
+              ${commitEvidence}
+            </div>
+            ${commentsHtml}
+          </article>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderChrome();
+      renderStickyDrawerList();
+
+      const tr = t();
+      const meta = RANGE_META[state.range];
+      document.getElementById("periodTitle").textContent = tr.periodTitles[state.range];
+      document.getElementById("periodWindow").textContent = meta.window;
+
+      // Combine system cards + pinned sticky notes
+      const stickyTimelineItems = STICKY_NOTES
+        .filter((n) => n.pinnedToTimeline)
+        .map((n) => ({
+          id: n.id,
+          dayKey: n.dayKey,
+          weekday: n.weekday || weekdayForDayKey(n.dayKey),
+          daysAgo: n.daysAgo !== undefined ? n.daysAgo : computeDaysAgo(n.dayKey),
+          cardType: "sticky_note",
+          repo: "Sticky",
+          author: n.author,
+          title: n.title,
+          content: n.content
+        }));
+
+      const combined = [...MOCK_CARDS, ...stickyTimelineItems].sort((a, b) =>
+        b.dayKey.localeCompare(a.dayKey)
+      );
+
+      const q = state.query.trim().toLowerCase();
+      const filtered = combined.filter((c) => {
+        if (c.daysAgo > meta.maxDaysAgo) return false;
+        if (state.type !== "all" && c.cardType !== state.type) return false;
+        if (state.repo !== "all" && c.cardType !== "sticky_note" && c.repo !== state.repo) return false;
+        if (state.repo !== "all" && c.cardType === "sticky_note") return false;
+        if (q) {
+          const text = JSON.stringify(c).toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const dayMap = new Map();
+      let jiraCount = 0;
+      let gitlabCount = 0;
+      let stickyCount = 0;
+
+      for (const item of filtered) {
+        if (item.cardType === "jira_linked") jiraCount += 1;
+        else if (item.cardType === "direct_gitlab") gitlabCount += 1;
+        else stickyCount += 1;
+        if (!dayMap.has(item.dayKey)) dayMap.set(item.dayKey, []);
+        dayMap.get(item.dayKey).push(item);
+      }
+
+      document.getElementById("statDays").textContent = String(dayMap.size);
+      document.getElementById("statJira").textContent = String(jiraCount);
+      document.getElementById("statGitLab").textContent = String(gitlabCount);
+      document.getElementById("statSticky").textContent = String(stickyCount);
+
+      const root = document.getElementById("timelineRoot");
+      const endEl = document.getElementById("spineEnd");
+
+      if (dayMap.size === 0) {
+        root.innerHTML = `<div class="empty-state">${tr.emptyState}</div>`;
+        endEl.innerHTML = "";
+        updateSpineProgress();
+        return;
+      }
+
+      let globalIdx = 0;
+      const fragments = [];
+
+      for (const [dayKey, items] of dayMap.entries()) {
+        const dayInfo = tr.formatDay(dayKey, items[0].weekday[state.lang]);
+        fragments.push(`
+          <div class="day-divider">
+            <div class="day-pill">
+              <span>${dayInfo.dateText}</span>
+              <span class="weekday">${dayInfo.weekdayText}</span>
+              <span class="count">${tr.dayChangesCount(items.length)}</span>
+            </div>
+          </div>
+        `);
+
+        for (const item of items) {
+          const side = globalIdx % 2 === 0 ? "left" : "right";
+          globalIdx += 1;
+          const variant =
+            item.cardType === "jira_linked"
+              ? "jira"
+              : item.cardType === "direct_gitlab"
+                ? "gitlab"
+                : "sticky";
+          const markup = buildCardHtml(item, side);
+
+          fragments.push(`
+            <div class="timeline-row">
+              ${side === "left" ? `<div class="slot-left">${markup}</div>` : `<div></div>`}
+              <div class="axis-cell">
+                <span class="axis-branch ${variant} ${side === "left" ? "to-left" : "to-right"}"></span>
+                <span class="axis-dot ${variant}"></span>
+              </div>
+              ${side === "right" ? `<div class="slot-right">${markup}</div>` : `<div></div>`}
+            </div>
+          `);
+        }
+      }
+
+      root.innerHTML = fragments.join("");
+
+      if (state.range === "week") {
+        endEl.innerHTML = `
+          <div class="spine-end-cap">${tr.endWeek}</div>
+          <button class="expand-range-btn" type="button" data-jump-range="month">${tr.jumpMonth}</button>
+        `;
+      } else if (state.range === "month") {
+        endEl.innerHTML = `
+          <div class="spine-end-cap">${tr.endMonth}</div>
+          <button class="expand-range-btn" type="button" data-jump-range="year">${tr.jumpYear}</button>
+        `;
+      } else {
+        endEl.innerHTML = `<div class="spine-end-cap">${tr.endYear}</div>`;
+      }
+
+      endEl.querySelectorAll("[data-jump-range]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.range = btn.getAttribute("data-jump-range");
+          render();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+
+      root.querySelectorAll("[data-toggle-evidence]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-toggle-evidence");
+          if (state.openEvidenceIds.has(id)) state.openEvidenceIds.delete(id);
+          else state.openEvidenceIds.add(id);
+          render();
+        });
+      });
+
+      root.querySelectorAll("[data-toggle-comments]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-toggle-comments");
+          if (state.openCommentIds.has(id)) state.openCommentIds.delete(id);
+          else state.openCommentIds.add(id);
+          render();
+        });
+      });
+
+      root.querySelectorAll("[data-comment-form]").forEach((form) => {
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const id = form.getAttribute("data-comment-form");
+          const nick = form.querySelector(".nick-input").value.trim();
+          const msg = form.querySelector(".msg-input").value.trim();
+          if (!nick || !msg) return;
+          localStorage.setItem("itstory-nickname", nick);
+          if (!CARD_COMMENTS[id]) CARD_COMMENTS[id] = [];
+          CARD_COMMENTS[id].push({
+            author: nick,
+            time: "Just now",
+            text: msg
+          });
+          state.openCommentIds.add(id);
+          render();
+        });
+      });
+
+      setupScrollReveal();
+      requestAnimationFrame(updateSpineProgress);
+    }
+
+    // Drawer open / close
+    function setDrawerOpen(open) {
+      document.getElementById("stickyDrawer").classList.toggle("open", open);
+      document.getElementById("drawerBackdrop").classList.toggle("open", open);
+      document.getElementById("stickyDrawer").setAttribute("aria-hidden", String(!open));
+      if (open) {
+        const savedNick = localStorage.getItem("itstory-nickname") || "";
+        const authorInput = document.getElementById("stickyAuthor");
+        if (savedNick && !authorInput.value) authorInput.value = savedNick;
+      }
+    }
+
+    document.getElementById("openStickyBtn").addEventListener("click", () => setDrawerOpen(true));
+    document.getElementById("closeStickyBtn").addEventListener("click", () => setDrawerOpen(false));
+    document.getElementById("drawerBackdrop").addEventListener("click", () => setDrawerOpen(false));
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    });
+
+    document.querySelectorAll("#colorPicker .color-dot").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        document.querySelectorAll("#colorPicker .color-dot").forEach((d) => d.classList.remove("selected"));
+        dot.classList.add("selected");
+        state.selectedColor = dot.getAttribute("data-color");
+      });
+    });
+
+    document.getElementById("stickyPinCheck").addEventListener("change", (e) => {
+      document.getElementById("stickyPinDate").disabled = !e.target.checked;
+    });
+
+    document.getElementById("stickyForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const author = document.getElementById("stickyAuthor").value.trim();
+      const title = document.getElementById("stickyTitle").value.trim();
+      const content = document.getElementById("stickyContent").value.trim();
+      const pinnedToTimeline = document.getElementById("stickyPinCheck").checked;
+      const dayKey = document.getElementById("stickyPinDate").value || "2026-12-07";
+
+      if (!author || !content) return;
+      localStorage.setItem("itstory-nickname", author);
+
+      STICKY_NOTES.unshift({
+        id: "s-" + Date.now(),
+        author,
+        color: state.selectedColor,
+        pinnedToTimeline,
+        dayKey,
+        daysAgo: computeDaysAgo(dayKey),
+        weekday: weekdayForDayKey(dayKey),
+        createdAt: "Now",
+        title,
+        content
+      });
+
+      document.getElementById("stickyTitle").value = "";
+      document.getElementById("stickyContent").value = "";
+      render();
+    });
+
+    document.getElementById("timeRangeSelect").addEventListener("change", (e) => {
+      state.range = e.target.value;
+      render();
+    });
+
+    document.getElementById("repoSelect").addEventListener("change", (e) => {
+      state.repo = e.target.value;
+      render();
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      state.query = e.target.value;
+      render();
+    });
+
+    document.getElementById("langToggle").addEventListener("click", () => {
+      state.lang = state.lang === "zh" ? "en" : "zh";
+      localStorage.setItem("itstory-preview-lang", state.lang);
+      render();
+    });
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      document.documentElement.classList.toggle("dark");
+      renderChrome();
+    });
+
+    let ticking = false;
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(() => {
+            updateSpineProgress();
+            ticking = false;
+          });
+        }
+      },
+      { passive: true }
+    );
+    window.addEventListener("resize", updateSpineProgress);
+
+    render();
+  </script>
+</body>
+</html>
